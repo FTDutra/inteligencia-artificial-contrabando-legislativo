@@ -1,0 +1,1 @@
+docker pull ghcr.io/ftdutra/inteligencia-artificial-contrabando-legislativo:latest && docker rm -f inteligencia-artificial-contrabando-legislativo 2>/dev/null || true && docker run -d --name inteligencia-artificial-contrabando-legislativo -p 4040:8000 ghcr.io/ftdutra/inteligencia-artificial-contrabando-legislativo:latest
