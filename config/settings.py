@@ -13,31 +13,51 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# =============================================================================
-# SEGURANÇA E PRODUÇÃO
-# =============================================================================
-
-# Carrega a Secret Key de variável de ambiente por segurança (obrigatório em produção)
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
-if not SECRET_KEY:
-    raise ValueError("A variável de ambiente DJANGO_SECRET_KEY não está configurada!")
-
-# DESLIGADO em produção para evitar vazamento de stack traces e dados sensíveis
-DEBUG = False
-
-# Defina seus domínios ou IPs de produção separados por vírgula na variável de ambiente
-# Exemplo: 'seudominio.com,www.seudominio.com,127.0.0.1'
-ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ('1', 'true', 'yes', 'on')
 
 
-# =============================================================================
-# DEFINIÇÃO DE APLICAÇÕES
-# =============================================================================
+def _env_list(name: str, default: list[str]) -> list[str]:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return [item.strip() for item in raw.split(',') if item.strip()]
 
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
+# ==========================================
+# SEGURANÇA E AMBIENTE
+# ==========================================
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-gniwhx$fw9uz&o)t8#octowl7r&l#pakxnpe50z=w78p7$=emd',
+)
+
+DEBUG = _env_bool('DEBUG', True)
+
+ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', ['127.0.0.1', 'localhost'])
+
+CSRF_TRUSTED_ORIGINS = _env_list('CSRF_TRUSTED_ORIGINS', [])
+
+
+# ==========================================
+# APLICAÇÕES E MIDDLEWARE
+# ==========================================
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -45,46 +65,37 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-
-    # APLICAÇÕES EXTRA
-    'axes',            # Proteção contra Brute-Force
-    'core',            # Nosso app principal
+    'axes',
+    'core',
 ]
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-
-    'axes.middleware.AxesMiddleware',  # Middleware obrigatório do Axes
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
 
-
-# =============================================================================
-# AUTENTICAÇÃO E SEGURANÇA DE ACESSO
-# =============================================================================
-
 AUTHENTICATION_BACKENDS = [
-    # 'core.backends.DuplaSenhaBackend',
     'django.contrib.auth.backends.ModelBackend',
     'axes.backends.AxesBackend',
 ]
 
-AXES_FAILURE_LIMIT = 5
-AXES_COOLOFF_TIME = 1 
-AXES_LOCK_OUT_BY_COMBINATION_USER_IP = True
+WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# =============================================================================
-# TEMPLATES E WSGI
-# =============================================================================
-
+# ==========================================
+# TEMPLATES, BANCO E VALIDAÇÃO DE SENHA
+# ==========================================
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -101,24 +112,12 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'config.wsgi.application'
-
-
-# =============================================================================
-# BANCO DE DADOS
-# =============================================================================
-
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': Path(os.environ.get('SQLITE_PATH', BASE_DIR / 'db.sqlite3')),
     }
 }
-
-
-# =============================================================================
-# VALIDAÇÃO DE SENHAS
-# =============================================================================
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -136,40 +135,31 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# =============================================================================
-# INTERNACIONALIZAÇÃO
-# =============================================================================
-
+# ==========================================
+# INTERNACIONALIZAÇÃO E ARQUIVOS ESTÁTICOS
+# ==========================================
 LANGUAGE_CODE = 'pt-br'
 TIME_ZONE = 'America/Sao_Paulo'
 USE_I18N = True
 USE_TZ = True
 
-
-# =============================================================================
-# ARQUIVOS ESTÁTICOS
-# =============================================================================
-
 STATIC_URL = 'static/'
-
-# Pasta para onde os arquivos estáticos vão após rodar `python manage.py collectstatic`
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
-# =============================================================================
-# CONFIGURAÇÃO DE EMAIL E SEGURANÇA DE COOKIES
-# =============================================================================
-
+# ==========================================
+# EMAIL E SEGURANÇA (AXES)
+# ==========================================
 MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
 
-# Proteções adicionais recomendadas para produção via HTTPS
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
-SECURE_CONTENT_TYPE_NOSNIFF = True
-X_FRAME_OPTIONS = 'DENY'
+AXES_FAILURE_LIMIT = _env_int('AXES_FAILURE_LIMIT', 5)
+AXES_COOLOFF_TIME = _env_int('AXES_COOLOFF_TIME', 1)
+AXES_LOCK_OUT_BY_COMBINATION_USER_IP = _env_bool(
+    'AXES_LOCK_OUT_BY_COMBINATION_USER_IP',
+    True,
+)

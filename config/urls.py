@@ -22,8 +22,7 @@ urlpatterns = [
     path('gestao/', admin.site.urls),
     path('', include('core.urls')),
 ]
-
-# Registro dos Handlers de Erro globais do Django
+ 
 handler404 = 'core.views.handler_404'
 handler405 = 'core.views.handler_405'
 handler500 = 'core.views.handler_500'

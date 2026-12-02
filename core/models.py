@@ -105,6 +105,7 @@ class QuestaoControle(models.Model):
 
     tamanho_char = models.IntegerField(blank=True, null=True, verbose_name="Tamanho (Chars)")
     tamanho_rotulo = models.CharField(max_length=1, choices=TAMANHO_CHOICES, blank=True, null=True, verbose_name="Rótulo")
+    resultado_json = models.JSONField(blank=True, null=True, verbose_name="Resultado (JSON)")
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -166,6 +167,7 @@ class ConfiguracaoAplicacao(models.Model):
 
     def __str__(self):
         return f"Configuração da Aplicação (Ativa: {self.ativo})"
+
 
 class AnaliseEmenda(models.Model):
     """Armazena as emendas e o resultado das análises automatizadas."""
@@ -243,3 +245,6 @@ class LogExecucao(models.Model):
         verbose_name = "Log de Execução"
         verbose_name_plural = "Logs de Execução"
         ordering = ['-criado_em']
+
+
+

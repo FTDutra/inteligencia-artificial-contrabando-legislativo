@@ -23,7 +23,11 @@ from .models import (
 )
 
 
+# ==========================================
+# UTILITÁRIOS DE CSV E SANITIZAÇÃO
+# ==========================================
 def safe_int(val):
+    """Converte valor para inteiro de forma segura ou retorna None."""
     if not val:
         return None
     try:
@@ -33,6 +37,7 @@ def safe_int(val):
 
 
 def sanitizar_celula_csv(valor):
+    """Evita execução acidental de fórmulas ao processar strings."""
     texto = str(valor or '')
     if texto.startswith(('=', '+', '-', '@')):
         return f"'{texto}"
@@ -79,6 +84,9 @@ class MapeamentoCSVForm(forms.Form):
                 )
 
 
+# ==========================================
+# INLINES
+# ==========================================
 class RespostaAuditorInline(admin.TabularInline):
     model = RespostaAuditor
     extra = 0
@@ -88,6 +96,9 @@ class RespostaAuditorInline(admin.TabularInline):
     classes = ('collapse',)
 
 
+# ==========================================
+# 1. CONFIGURAÇÃO DE SEGURANÇA (SINGLETON)
+# ==========================================
 @admin.register(ConfiguracaoSeguranca)
 class ConfiguracaoSegurancaAdmin(admin.ModelAdmin):
     list_display = ['__str__', 'max_tentativas', 'tempo_bloqueio_minutos']
@@ -121,6 +132,10 @@ class MenuCabecalhoAdmin(admin.ModelAdmin):
         )
 
 
+
+# ==========================================
+# 3. INSTITUCIONAL E QUESTIONÁRIOS
+# ==========================================
 @admin.register(ApresentacaoPlataforma)
 class ApresentacaoPlataformaAdmin(admin.ModelAdmin):
     list_display = ['__str__', 'atualizado_em']
@@ -207,6 +222,9 @@ class PerguntaPlataformaAdmin(admin.ModelAdmin):
         )
 
 
+# ==========================================
+# 4. EXPERIMENTO E QUESTÕES DE CONTROLE
+# ==========================================
 @admin.register(QuestaoControle)
 class QuestaoControleAdmin(admin.ModelAdmin):
     list_display = (
@@ -437,6 +455,11 @@ class RespostaAuditorAdmin(admin.ModelAdmin):
         return response
 
 
+import json
+from django.contrib import admin
+from django.http import HttpResponse
+from .models import AnaliseEmenda, RespostaAuditor, LogExecucao
+
 @admin.register(AnaliseEmenda)
 class AnaliseEmendaAdmin(admin.ModelAdmin):
     list_display = (
@@ -451,12 +474,13 @@ class AnaliseEmendaAdmin(admin.ModelAdmin):
     search_fields = ('numero_mp', 'chave_unica', 'ementa', 'emenda')
     readonly_fields = ('data_acesso', 'runtime')
     list_select_related = ('usuario',)
-    actions = ['exportar_json']
+    actions = ['exportar_json', 'exportar_csv_tsv']
 
     @admin.action(description="Exportar Selecionados em JSON (Recomendado)")
     def exportar_json(self, request, queryset):
         dados = []
         for obj in queryset:
+            # Busca todas as respostas de controle vinculadas a esta mesma chave única de sessão
             respostas_controle = list(
                 RespostaAuditor.objects.filter(chave_unica=obj.chave_unica)
                 .values('id', 'questao_id', 'resposta_marcada', 'tempo_resposta_segundos', 'respondido_em')
@@ -466,7 +490,7 @@ class AnaliseEmendaAdmin(admin.ModelAdmin):
                 'id': obj.id,
                 'chave_unica': obj.chave_unica,
                 'numero_mp': obj.numero_mp,
-                'link_mp': obj.link_mp,
+                'link_mp': obj.link_mp,  # Corrigido de link_ementa para link_mp
                 'data_acesso': obj.data_acesso.isoformat() if obj.data_acesso else None,
                 'ementa': obj.ementa,
                 'emenda': obj.emenda,
@@ -489,7 +513,7 @@ class AnaliseEmendaAdmin(admin.ModelAdmin):
 
 @admin.register(LogExecucao)
 class LogExecucaoAdmin(admin.ModelAdmin):
-    list_display = ('id', 'procedimento', 'analise_emenda', 'modelo', 'tempo_total_segundos', 'tempo_bert_segundos', 'tempo_gemini_segundos', 'status', 'criado_em')
-    list_filter = ('status', 'procedimento', 'modelo', 'criado_em')
-    search_fields = ('procedimento', 'detalhes', 'modelo', 'analise_emenda__numero_mp')
-    readonly_fields = ('criado_em', 'tempo_total_segundos', 'tempo_bert_segundos', 'tempo_gemini_segundos', 'modelo')
+    list_display = ('id', 'procedimento', 'analise_emenda', 'tempo_total_segundos', 'tempo_bert_segundos', 'tempo_gemini_segundos', 'status', 'criado_em')
+    list_filter = ('status', 'procedimento', 'criado_em')
+    search_fields = ('procedimento', 'detalhes', 'analise_emenda__numero_ementa')
+    readonly_fields = ('criado_em', 'tempo_total_segundos', 'tempo_bert_segundos', 'tempo_gemini_segundos')

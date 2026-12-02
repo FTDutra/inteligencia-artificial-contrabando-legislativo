@@ -28,6 +28,8 @@ def _carregar_bert(repo_id="freddutra/legal-bertimbau-detector-jabutis"):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
     if _BERT_CACHE["model"] is None or _BERT_CACHE["repo_id"] != repo_id:
+        print(f"---> [BERT] Carregando modelo restrito '{repo_id}'...")
+        
         config = ConfiguracaoAplicacao.objects.filter(ativo=True).first()
         hf_token = config.huggingface_api_key if config and config.huggingface_api_key else os.environ.get("HUGGINGFACE_TOKEN")
         
@@ -42,14 +44,20 @@ def _carregar_bert(repo_id="freddutra/legal-bertimbau-detector-jabutis"):
         _BERT_CACHE["tokenizer"] = tokenizer
         _BERT_CACHE["model"] = model
         _BERT_CACHE["repo_id"] = repo_id
+        print("✓ [BERT] Modelo carregado, autenticado e cacheado com sucesso!")
         
     return _BERT_CACHE["tokenizer"], _BERT_CACHE["model"], device
 
 
 def _obter_dados_banco_gemini():
+    """
+    Retorna explicitamente a prioridade configurada no banco:
+    - O modelo prioritário cadastrado.
+    - A lista de chaves ordenada (Principal, Reserva 1, Reserva 2).
+    """
     config = ConfiguracaoAplicacao.objects.filter(ativo=True).first()
     
-    modelo_banco = "gemini-2.5-flash"
+    modelo_banco = "gemini-2.5-flash"  # Padrão de segurança caso não haja config
     chaves = []
     
     if config:
@@ -73,17 +81,29 @@ def _obter_dados_banco_gemini():
 
 
 def _gerar_com_multichaves_gemini(prompt, system_instruction):
+    """
+    Executa a requisição priorizando rigorosamente o modelo do banco e as chaves 
+    na ordem de cadastro (Principal -> Reservas). Só utiliza os fallbacks e 
+    chaves secundárias em caso de erro.
+    """
     modelo_prioritario, chaves = _obter_dados_banco_gemini()
     
+    # Ordem de modelos: Banco primeiro, seguido de alternativas em caso de queda total
     modelos_candidatos = [modelo_prioritario]
-    for m in ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-1.5-flash", "gemini-1.5-pro"]:
+    modelos_extras = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-1.5-flash", "gemini-1.5-pro"]
+    for m in modelos_extras:
         if m not in modelos_candidatos:
             modelos_candidatos.append(m)
 
     ultimo_erro = None
 
     for modelo_atual in modelos_candidatos:
+        print(f"---> [Gemini] Tentando modelo de IA: '{modelo_atual}'...")
+        
         for idx_chave, chave in enumerate(chaves):
+            tipo_chave = "Principal" if idx_chave == 0 else f"Reserva {idx_chave}"
+            print(f"---> [Gemini] Usando chave {tipo_chave} (Chave #{idx_chave + 1})...")
+            
             os.environ["GEMINI_API_KEY"] = chave
             client = genai.Client()
             _GEMINI_CLIENT_CACHE["client"] = client
@@ -101,13 +121,16 @@ def _gerar_com_multichaves_gemini(prompt, system_instruction):
                             response_schema=AnaliseAuditoriaSchema,
                         ),
                     )
+                    print(f"✓ [Gemini] Sucesso com o modelo '{modelo_atual}' na chave {tipo_chave} (Tentativa {tentativa})!")
                     return response, modelo_atual
                 except Exception as e:
                     ultimo_erro = e
                     erro_str = str(e)
+                    print(f"[Aviso] Falha no modelo '{modelo_atual}' (Chave {tipo_chave} - Tentativa {tentativa}/2): {erro_str}")
                     
                     if "402" in erro_str or "RESOURCE_EXHAUSTED" in erro_str:
                         break
+                    
                     elif "503" in erro_str or "UNAVAILABLE" in erro_str or "high demand" in erro_str:
                         if tentativa < 2:
                             time.sleep(2)
@@ -127,6 +150,10 @@ class AnaliseAuditoriaSchema(BaseModel):
 
 
 def executar_pipeline_analise(analise_emenda_id: int):
+    """
+    Executa o pipeline síncrono completo, controlando status, medindo o runtime
+    e gravando logs detalhados de execução.
+    """
     inicio_total = time.perf_counter()
     tempo_bert = 0.0
     tempo_gemini = 0.0
@@ -261,6 +288,7 @@ Elabore os campos solicitados avaliando a pertinência temática entre a ementa 
             instancia.runtime = runtime_total
             instancia.save(update_fields=['status', 'resultado_json', 'runtime'])
 
+        # Gravação do Log de Erro
         LogExecucao.objects.create(
             procedimento=procedimento_nome,
             analise_emenda=instancia,

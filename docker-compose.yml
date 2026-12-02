@@ -1,0 +1,19 @@
+services:
+  django-web:
+    build: .
+    container_name: django-docker
+    ports:
+      - "8080:8000"
+    env_file:
+      - .env
+    environment:
+      - DEBUG=${DEBUG:-True}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS:-127.0.0.1,localhost}
+      - SQLITE_PATH=${SQLITE_PATH:-/app/db.sqlite3}
+    volumes:
+      - ./db.sqlite3:/app/db.sqlite3
+      - ./config:/app/config
+      - ./core:/app/core
+      - ./templates:/app/templates
+      - ./manage.py:/app/manage.py
+    mem_limit: 4g
