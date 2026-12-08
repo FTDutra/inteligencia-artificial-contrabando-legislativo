@@ -1,0 +1,15 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+    <li>
+        <a href="{% url 'admin:core_analiseemenda_exportar_todas_json' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}" class="button">
+            Exportar Todas (JSON)
+        </a>
+    </li>
+    <li>
+        <a href="{% url 'admin:core_analiseemenda_exportar_todas_csv' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}" class="button">
+            Exportar Todas (CSV)
+        </a>
+    </li>
+    {{ block.super }}
+{% endblock %}

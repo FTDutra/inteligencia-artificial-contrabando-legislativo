@@ -1,0 +1,161 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Submeter Emenda - Auditoria Legislativa{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="bg-card rounded-2xl border border-border p-6 shadow-sm space-y-6">
+        <div class="flex items-center justify-between border-b border-border pb-4">
+            <div>
+                <h1 class="text-lg font-bold text-foreground">Submissão de Lei e Emenda</h1>
+                <p class="text-xs text-muted-foreground mt-0.5">
+                    Informe o link oficial e o PDF da emenda. Ao enviar ou pressionar Enter, o sistema processa e redireciona para o resultado.
+                </p>
+            </div>
+            <span class="text-[11px] font-mono text-muted-foreground">Sessão: {{ chave_unica }}</span>
+        </div>
+
+        {% if erro %}
+        <div class="p-3.5 rounded-md bg-destructive/10 border border-destructive/30 text-destructive text-xs font-medium">
+            {{ erro }}
+        </div>
+        {% endif %}
+
+        <form id="form-submissao" method="POST" enctype="multipart/form-data" class="space-y-4">
+            {% csrf_token %}
+
+            <div>
+                <label for="link_lei" class="block text-xs font-medium text-foreground mb-1">
+                    Link Oficial da Lei / Proposição <span class="text-muted-foreground">(.leg.br / .gov.br)</span> <span class="text-destructive">*</span>
+                </label>
+                <input
+                    type="url"
+                    id="link_lei"
+                    name="link_lei"
+                    required
+                    placeholder="https://www25.senado.leg.br/..."
+                    class="w-full px-3.5 py-2.5 border border-input rounded-md text-sm bg-background text-foreground focus:ring-2 focus:ring-primary/25 focus:border-primary focus:outline-none"
+                >
+            </div>
+
+            <div class="p-4 bg-muted/40 rounded-md border border-border space-y-2">
+                <label for="pdf_file" class="block text-xs font-medium text-foreground">
+                    PDF da Emenda a ser Investigada <span class="text-destructive">*</span>
+                </label>
+                <input
+                    type="file"
+                    id="pdf_file"
+                    name="pdf_file"
+                    accept="application/pdf,.pdf"
+                    required
+                    class="w-full text-xs text-muted-foreground file:mr-3 file:py-2 file:px-3.5 file:rounded-sm file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-primary-foreground hover:file:opacity-90 cursor-pointer"
+                >
+                <p class="text-[11px] text-muted-foreground">
+                    O texto será separado em corpo e justificação, particionado por artigo e parágrafo e avaliado pelos modelos.
+                </p>
+            </div>
+
+            <div class="pt-2 flex items-center justify-between gap-3">
+                <a
+                    href="?reset=1"
+                    onclick="return confirm('Deseja limpar a sessão atual?');"
+                    class="px-4 py-2.5 bg-secondary text-secondary-foreground text-xs font-medium rounded-md hover:bg-muted transition-all"
+                >
+                    Resetar Sessão
+                </a>
+
+                <button
+                    type="submit"
+                    id="btn-submeter"
+                    class="px-6 py-2.5 bg-primary text-primary-foreground text-xs font-semibold rounded-md hover:opacity-90 transition-all shadow-sm disabled:opacity-50"
+                >
+                    Analisar e Ver Resultado
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Popup Modal de Processamento em Destaque -->
+<div
+    id="modal-processando"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="titulo-modal-processando"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+>
+    <div class="w-full max-w-md bg-card border border-border rounded-2xl p-6 shadow-xl space-y-5 text-center">
+        <div class="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+            <div class="animate-spin rounded-full h-7 w-7 border-3 border-primary border-t-transparent"></div>
+        </div>
+
+        <div class="space-y-1.5">
+            <h2 id="titulo-modal-processando" class="text-base font-bold text-foreground">
+                Processando Auditoria Legislativa
+            </h2>
+            <p id="status-etapa-processamento" class="text-xs text-muted-foreground leading-relaxed">
+                Extraindo conteúdo do PDF e separando corpo e justificação...
+            </p>
+        </div>
+
+        <div class="text-left bg-muted/40 border border-border rounded-xl p-3.5 space-y-2 text-[11px] font-mono text-muted-foreground">
+            <div id="etapa-1" class="flex items-center gap-2 text-foreground font-semibold">
+                <span class="inline-block w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+                <span>1. Leitura da proposição e divisão (corpo / justificação)</span>
+            </div>
+            <div id="etapa-2" class="flex items-center gap-2 opacity-60">
+                <span class="inline-block w-2 h-2 rounded-full bg-muted-foreground"></span>
+                <span>2. Classificação por eixos e detecção BERT</span>
+            </div>
+            <div id="etapa-3" class="flex items-center gap-2 opacity-60">
+                <span class="inline-block w-2 h-2 rounded-full bg-muted-foreground"></span>
+                <span>3. Síntese analítica e redirecionamento</span>
+            </div>
+        </div>
+
+        <p class="text-[11px] text-muted-foreground">
+            Não feche nem atualize esta janela durante a execução.
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('form-submissao').addEventListener('submit', function(e) {
+    if (!this.checkValidity()) {
+        return;
+    }
+
+    const btn = document.getElementById('btn-submeter');
+    const modal = document.getElementById('modal-processando');
+    const statusTexto = document.getElementById('status-etapa-processamento');
+    const etapa2 = document.getElementById('etapa-2');
+    const etapa3 = document.getElementById('etapa-3');
+
+    btn.disabled = true;
+    btn.innerText = 'Processando...';
+
+    modal.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+
+    setTimeout(function() {
+        if (!modal.classList.contains('hidden')) {
+            statusTexto.innerText = 'Segmentando artigos e parágrafos e executando classificadores BERT...';
+            etapa2.classList.remove('opacity-60');
+            etapa2.classList.add('text-foreground', 'font-semibold');
+            etapa2.querySelector('span').className = 'inline-block w-2 h-2 rounded-full bg-primary animate-pulse';
+        }
+    }, 1800);
+
+    setTimeout(function() {
+        if (!modal.classList.contains('hidden')) {
+            statusTexto.innerText = 'Consolidando parecer jurídico e preparando tela de resultado...';
+            etapa3.classList.remove('opacity-60');
+            etapa3.classList.add('text-foreground', 'font-semibold');
+            etapa3.querySelector('span').className = 'inline-block w-2 h-2 rounded-full bg-primary animate-pulse';
+        }
+    }, 5500);
+});
+</script>
+{% endblock %}

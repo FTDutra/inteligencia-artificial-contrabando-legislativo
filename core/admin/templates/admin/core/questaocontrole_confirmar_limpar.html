@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div class="module">
+    <p>
+      Você está prestes a excluir <strong>{{ total_registros }}</strong> registro(s) de
+      <strong>Questões Controle</strong>. Essa ação não pode ser desfeita.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="confirmar_exclusao" value="sim">
+      <div class="submit-row">
+        <input type="submit" value="Sim, apagar tudo" class="default" style="background: #ba2121;">
+        <a href="{% url 'admin:core_questaocontrole_changelist' %}" class="button cancel-link">Cancelar</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div class="module">
+    <p>
+      Esta ação apagará permanentemente todas as entradas de:
+    </p>
+    <ul>
+      <li><strong>Logs de Execução</strong> ({{ contagens.logs }} registro(s))</li>
+      <li><strong>Respostas das Questões de Controle</strong> ({{ contagens.respostas }} registro(s))</li>
+      <li><strong>Análises de Emendas</strong> ({{ contagens.analises }} registro(s))</li>
+    </ul>
+    <p>
+      Os contadores de índice (<code>id</code>) dessas tabelas serão resetados para iniciar do zero.
+    </p>
+
+    <form method="post">
+      {% csrf_token %}
+      <fieldset class="module aligned">
+        <div class="form-row">
+          <div>
+            <label for="id_senha_confirmacao" class="required">Sua senha:</label>
+            <input
+              type="password"
+              name="senha_confirmacao"
+              id="id_senha_confirmacao"
+              autocomplete="current-password"
+              required
+            >
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="submit-row">
+        <input type="submit" value="Confirmar limpeza e resetar índices" class="default" style="background: #ba2121;">
+        <a href="{% url 'admin:core_configuracaoaplicacao_changelist' %}" class="button cancel-link">Cancelar</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

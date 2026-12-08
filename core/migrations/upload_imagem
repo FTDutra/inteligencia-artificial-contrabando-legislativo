@@ -1,0 +1,6 @@
+
+echo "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" | docker login ghcr.io -u FTDutra --password-stdin
+docker tag aderencia-django-web:latest ghcr.io/FTDutra/aderencia-django-web:2026-12-01
+docker tag aderencia-django-web:latest ghcr.io/ftdutra/inteligencia-artificial-contrabando-legislativo:2026-12-01
+
+docker push ghcr.io/ftdutra/inteligencia-artificial-contrabando-legislativo:2026-12-01

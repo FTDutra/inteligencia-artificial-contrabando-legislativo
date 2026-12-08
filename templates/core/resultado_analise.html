@@ -1,0 +1,307 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Resultado da Análise - Auditoria Legislativa{% endblock %}
+
+{% block content %}
+<div class="mx-auto space-y-4">
+    <!-- Cabeçalho e Metadados -->
+    <div class="bg-card rounded-md border border-border p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-0.5">
+            <p class="text-[10px] font-mono uppercase text-muted-foreground">
+                Proposição: {{ analise.numero_mp|default:"Não informada" }} · Sessão: {{ chave_unica }}
+            </p>
+            <h1 class="text-base font-bold text-foreground">Resultado da Auditoria Legislativa</h1>
+            {% if analise.link_mp %}
+            <p class="text-[11px] text-muted-foreground break-all">Fonte: {{ analise.link_mp }}</p>
+            {% endif %}
+        </div>
+        <div class="text-right space-y-0.5">
+            <span class="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                Status: {{ analise.status|upper }}
+            </span>
+            {% if analise.runtime %}
+            <p class="text-[11px] font-mono text-muted-foreground">Tempo: {{ analise.runtime }}s</p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if resultado_json.erro %}
+    <div class="p-3.5 rounded-md bg-destructive/10 border border-destructive/30 text-destructive text-xs font-medium">
+        Erro na execução: {{ resultado_json.erro }}
+    </div>
+    {% else %}
+    <!-- Diagnóstico Geral e Parecer -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-card rounded-md border border-border p-4 space-y-3">
+            <h2 class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Avaliação do modelo</h2>
+            <div>
+                <p class="text-[11px] text-muted-foreground">Avaliação de Risco</p>
+                <p class="text-2xl font-bold text-foreground mt-0.5">
+                    {{ rotulo_risco|default:resultado_json.classificacao_final|default:"-" }}
+                </p>
+                {% if faixa_confianca %}
+                <p class="text-[11px] text-muted-foreground mt-0.5">
+                    Confiança: <span class="font-semibold text-foreground">{{ faixa_confianca }}</span>
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-card rounded-md border border-border p-4 space-y-3">
+            <div>
+                <h2 class="text-[11px] font-bold uppercase tracking-wider text-primary">Resumo Analítico</h2>
+                <p class="text-xs text-foreground mt-1 leading-relaxed">
+                    {{ resultado_json.resposta_resumo|default:"Resumo indisponível." }}
+                </p>
+            </div>
+            <div class="pt-2.5 border-t border-border">
+                <h2 class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Parecer Jurídico</h2>
+                <div class="text-xs text-foreground/90 mt-1 whitespace-pre-line leading-relaxed">
+                    {{ resultado_json.resposta_parecer|default:"Parecer indisponível." }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabela Matricial de Leitura Legislativa — 9 Eixos Normativos -->
+    <div class="bg-card rounded-md border border-border p-4 space-y-2.5" style="background: #fcfcfb;">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="text-xs font-bold text-foreground">Leitura Legislativa</h2>
+                <p class="text-[11px] text-muted-foreground">
+                    {{ linhas_eixos|length }} dispositivo(s) particionado(s) e avaliado(s) pelo classificador.
+                </p>
+            </div>
+
+            <label class="text-[11px] text-muted-foreground cursor-pointer select-none inline-flex items-center gap-1.5 bg-background px-2.5 py-1 rounded-md border border-border">
+                <input type="checkbox" id="filtro-ativos" class="rounded-md border-input">
+                <span>Ocultar trechos sem classificação "Sim"</span>
+            </label>
+        </div>
+
+        <div class="rounded-md border border-border overflow-auto" style="max-height: 70vh;">
+            <table class="w-full bg-background" style="border-collapse: separate; border-spacing: 0;">
+                <thead>
+                    <tr>
+                        {% for _, rotulo in eixos_cabecalho %}
+                        <th
+                            class="text-[11px] font-semibold text-foreground/80 align-bottom text-center"
+                            style="position: sticky; top: 0; z-index: 3; background: #f8fafc; width: 32px; min-width: 32px; max-width: 32px; height: 148px; padding: 8px 2px; border-bottom: 1.5px solid #cbd5e1; border-right: 1px solid #e2e8f0;"
+                        >
+                            <div
+                                style="writing-mode: vertical-rl; transform: rotate(180deg); white-space: normal; line-height: 1.15; max-height: 134px; font-size: 0.65rem; display: inline-block; text-align: left;"
+                            >{{ rotulo }}</div>
+                        </th>
+                        {% endfor %}
+                        <th
+                            class="text-xs font-bold text-foreground align-bottom text-left"
+                            style="position: sticky; top: 0; z-index: 3; background: #f8fafc; padding: 8px 14px; border-bottom: 1.5px solid #cbd5e1; border-right: 1px solid #e2e8f0;"
+                        >Dispositivo legal</th>
+                        <th
+                            class="text-[11px] font-semibold text-foreground/80 align-bottom text-center"
+                            title="Concordância com a anotação: Positivo ou Falso"
+                            style="position: sticky; top: 0; z-index: 3; background: #f8fafc; width: 64px; min-width: 64px; max-width: 64px; padding: 8px 4px; border-bottom: 1.5px solid #cbd5e1;"
+                        >Avaliação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for linha in linhas_eixos %}
+                    <tr
+                        id="{{ linha.anchor }}"
+                        data-tem-sim="{% if linha.tem_sim %}1{% else %}0{% endif %}"
+                        data-caminho="{{ linha.caminho }}"
+                        class="{% cycle 'bg-white hover:bg-muted/60' 'bg-muted/35 hover:bg-muted/60' %}"
+                    >
+                        {% for col in linha.colunas_eixos %}
+                        <td
+                            title="Prob: {{ col.prob }}"
+                            class="text-[11px] text-center align-middle whitespace-nowrap {% if col.ativo %}font-bold text-orange-800 bg-orange-100{% else %}text-muted-foreground/70{% endif %}"
+                            style="width: 32px; padding: 6px 2px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #e2e8f0;"
+                        >{{ col.label }}</td>
+                        {% endfor %}
+                        <td
+                            class="text-[13px] leading-relaxed text-foreground text-left align-top"
+                            style="border: none; background: transparent; white-space: pre-line; padding: 8px 14px; border-bottom: 1px solid #f1f5f9;"
+                        >
+                            <span class="block font-mono text-[10px] font-bold text-muted-foreground mb-0.5">{{ linha.caminho }}</span>
+                            {{ linha.item_alvo }}
+                        </td>
+                        <td
+                            class="text-center align-middle"
+                            style="width: 64px; padding: 6px 4px; border-bottom: 1px solid #f1f5f9; border-left: 1px solid #e2e8f0;"
+                        >
+                            <div class="inline-flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    class="btn-avaliacao-trecho inline-flex items-center justify-center w-6 h-6 rounded-md border border-border bg-background text-muted-foreground hover:text-emerald-700 hover:border-emerald-400 cursor-pointer transition-colors"
+                                    data-anchor="{{ linha.anchor }}"
+                                    data-caminho="{{ linha.caminho }}"
+                                    data-voto="positivo"
+                                    title="Anotação positiva (concorda)"
+                                    aria-label="Marcar anotação positiva para {{ linha.caminho }}"
+                                >
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12"/>
+                                    </svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn-avaliacao-trecho inline-flex items-center justify-center w-6 h-6 rounded-md border border-border bg-background text-muted-foreground hover:text-destructive hover:border-destructive/60 cursor-pointer transition-colors"
+                                    data-anchor="{{ linha.anchor }}"
+                                    data-caminho="{{ linha.caminho }}"
+                                    data-voto="falso"
+                                    title="Anotação falsa (discorda)"
+                                    aria-label="Marcar anotação falsa para {{ linha.caminho }}"
+                                >
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <line x1="18" y1="6" x2="6" y2="18"/>
+                                        <line x1="6" y1="6" x2="18" y2="18"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="11" class="text-center text-xs text-muted-foreground py-5">
+                            Nenhum dispositivo normativo extraído para anotação.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Avaliação Final (Layout Label | Campo) -->
+    <div id="secao-avaliacao-final" class="bg-card rounded-md border border-border p-4 space-y-3">
+        <div class="border-b border-border pb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="text-sm font-bold text-foreground">Avaliação Final</h2>
+                <p class="text-[11px] text-muted-foreground mt-0.5">
+                    Registre sua avaliação sobre o resultado apresentado antes de concluir a sessão.
+                </p>
+            </div>
+            <span id="resumo-votos-trechos" class="text-[11px] font-mono text-muted-foreground">
+                Trechos avaliados: 0
+            </span>
+        </div>
+
+        <form id="form-avaliacao-final" method="POST" action="" class="space-y-3">
+            {% csrf_token %}
+            <input type="hidden" id="input-concordancia-trechos" name="concordancia_trechos" value="{}">
+
+            {% regroup perguntas_finais by agrupamento as grupos_perguntas %}
+            {% for grupo in grupos_perguntas %}
+            <div class="space-y-2 pt-1.5 first:pt-0">
+                <h3 class="text-[10px] font-bold text-primary uppercase tracking-wider">
+                    {{ grupo.grouper|default:"Geral" }}
+                </h3>
+                <div class="rounded-md border border-border bg-muted/20 divide-y divide-border">
+                    {% for p in grupo.list %}
+                    <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-2 md:gap-4 px-3 py-2.5">
+                        <label for="campo_pergunta_{{ p.id }}" class="md:col-span-5 text-xs font-medium text-foreground leading-snug">
+                            {{ p.enunciado }}
+                        </label>
+
+                        <div class="md:col-span-7">
+                            {% if p.tipo_resposta == 'SIM_NAO' %}
+                            <select id="campo_pergunta_{{ p.id }}" name="pergunta_{{ p.id }}" class="w-full max-w-xs px-2.5 py-1.5 border border-input rounded-md text-xs bg-background text-foreground">
+                                <option value="">Selecione...</option>
+                                <option value="SIM">Sim</option>
+                                <option value="NAO">Não</option>
+                            </select>
+                            {% elif p.tipo_resposta == 'LIKERT_5' %}
+                            <div class="flex justify-between max-w-md px-3 py-1.5 rounded-md bg-background border border-border text-xs">
+                                {% for i in "12345" %}
+                                <label class="flex flex-col items-center gap-0.5 cursor-pointer">
+                                    <input type="radio" name="pergunta_{{ p.id }}" value="{{ i }}">
+                                    <span class="text-[11px]">{{ i }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <textarea id="campo_pergunta_{{ p.id }}" name="pergunta_{{ p.id }}" rows="2" placeholder="Sua avaliação..." class="w-full px-2.5 py-1.5 border border-input rounded-md text-xs bg-background text-foreground"></textarea>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
+                <a href="{% url 'core:submissao_emenda' %}" class="px-3.5 py-2 bg-secondary text-secondary-foreground text-xs font-medium rounded-md hover:bg-muted transition-all">
+                    Nova Submissão
+                </a>
+                <button type="submit" name="enviar_questionario_final" value="1" class="px-5 py-2 bg-emerald-600 text-white text-xs font-semibold rounded-md hover:bg-emerald-700 transition-all cursor-pointer">
+                    Enviar Avaliação Final
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.getElementById("filtro-ativos")?.addEventListener("change", function (e) {
+    const apenasAtivos = e.target.checked;
+    document.querySelectorAll("table tbody tr[data-tem-sim]").forEach((tr) => {
+      const temSim = tr.dataset.temSim === "1";
+      tr.classList.toggle("hidden", apenasAtivos && !temSim);
+    });
+  });
+
+  const votosTrechos = {};
+  const inputVotos = document.getElementById("input-concordancia-trechos");
+  const resumoVotos = document.getElementById("resumo-votos-trechos");
+
+  function atualizarEstadoVotos() {
+    if (inputVotos) {
+      inputVotos.value = JSON.stringify(votosTrechos);
+    }
+    const chaves = Object.keys(votosTrechos);
+    const pos = chaves.filter((k) => votosTrechos[k].voto === "positivo").length;
+    const fal = chaves.filter((k) => votosTrechos[k].voto === "falso").length;
+    if (resumoVotos) {
+      resumoVotos.textContent = `Trechos avaliados: ${chaves.length} (${pos} positivo / ${fal} falso)`;
+    }
+  }
+
+  document.querySelectorAll(".btn-avaliacao-trecho").forEach((btn) => {
+    btn.addEventListener("click", function () {
+      const anchor = this.dataset.anchor;
+      const caminho = this.dataset.caminho;
+      const voto = this.dataset.voto;
+
+      const atual = votosTrechos[anchor]?.voto;
+      if (atual === voto) {
+        delete votosTrechos[anchor];
+      } else {
+        votosTrechos[anchor] = { caminho: caminho, voto: voto };
+      }
+
+      const grupoBotoes = document.querySelectorAll(`.btn-avaliacao-trecho[data-anchor="${anchor}"]`);
+      grupoBotoes.forEach((b) => {
+        b.classList.remove("bg-emerald-100", "text-emerald-800", "border-emerald-500", "bg-red-100", "text-red-800", "border-red-500");
+        b.classList.add("bg-background", "text-muted-foreground", "border-border");
+      });
+
+      const escolhido = votosTrechos[anchor]?.voto;
+      if (escolhido === "positivo") {
+        const btnPos = document.querySelector(`.btn-avaliacao-trecho[data-anchor="${anchor}"][data-voto="positivo"]`);
+        btnPos?.classList.remove("bg-background", "text-muted-foreground", "border-border");
+        btnPos?.classList.add("bg-emerald-100", "text-emerald-800", "border-emerald-500");
+      } else if (escolhido === "falso") {
+        const btnFal = document.querySelector(`.btn-avaliacao-trecho[data-anchor="${anchor}"][data-voto="falso"]`);
+        btnFal?.classList.remove("bg-background", "text-muted-foreground", "border-border");
+        btnFal?.classList.add("bg-red-100", "text-red-800", "border-red-500");
+      }
+
+      atualizarEstadoVotos();
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  <li>
+    <a href="{% url 'admin:core_configuracaoaplicacao_carregar_seed' %}" class="addlink">
+      Carregar seed primário
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'admin:core_configuracaoaplicacao_limpar_auditoria' %}" class="deletelink">
+      Limpar análises, respostas e logs
+    </a>
+  </li>
+  {{ block.super }}
+{% endblock %}

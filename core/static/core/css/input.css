@@ -1,151 +1,144 @@
-/* @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Geist:ital,wght@0,100..900;1,100..900&display=swap');
-
-@import "tailwindcss";
-@import "tailwindcss/typography"; */
-
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Geist:ital,wght@0,100..900;1,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 
 /* Informa ao compilador do Tailwind v4 onde estão seus templates HTML */
 @source "../../../../templates";
+@source "../../../../templates/**/*.html";
+@source "../../../templates/**/*.html";
+@source "../../**/*.html";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Modo Claro - Focado em ambientes limpos, leitura corporativa e contraste ideal */
-  --background: oklch(0.985 0.002 85);
-  --foreground: oklch(0.18 0.01 250);
-  
+  /* Estilo ERP / SAP clássico: superfícies cinza-técnicas, bordas nítidas e pouca sombra */
+  --background: oklch(0.962 0.004 245);
+  --foreground: oklch(0.19 0.012 250);
+
   --card: oklch(1.000 0 0);
-  --card-foreground: oklch(0.18 0.01 250);
-  
+  --card-foreground: oklch(0.19 0.012 250);
+
   --popover: oklch(1.000 0 0);
-  --popover-foreground: oklch(0.18 0.01 250);
-  
-  /* Primária: Azul Corporativo / Jurídico (Autoridade e Confiança) */
-  /* --primary: oklch(0.38 0.14 255); */
-  --primary: oklch(64.9% 0.189 258.7);
-  --primary-foreground: oklch(0.98 0.002 85);
-  
-  /* Secundária: Cinza neutro elegante para botões de suporte e painéis */
-  --secondary: oklch(0.94 0.005 250);
-  --secondary-foreground: oklch(0.25 0.01 250);
-  
-  --muted: oklch(0.95 0.004 250);
-  --muted-foreground: oklch(0.52 0.01 250);
-  
-  --accent: oklch(0.92 0.02 240);
-  --accent-foreground: oklch(0.25 0.01 250);
-  
-  /* Destrutivo / Alerta (Para marcações de "Jabuti" ou erros graves) */
-  --destructive: oklch(0.57 0.22 25);
-  --destructive-foreground: oklch(0.98 0.002 85);
-  
-  --border: oklch(0.88 0.006 250);
-  --input: oklch(0.88 0.006 250);
-  --ring: oklch(0.38 0.14 255);
-  
-  /* Gráficos institucionais para probabilidades (BERT / Conformidade) */
-  --chart-1: oklch(0.57 0.22 25);   /* Vermelho Jabuti */
-  --chart-2: oklch(0.55 0.15 145);  /* Verde Saudável */
-  --chart-3: oklch(0.48 0.15 250);  /* Azul Técnico */
-  --chart-4: oklch(0.75 0.15 75);   /* Amarelo Alerta */
-  --chart-5: oklch(0.60 0.10 220);  /* Neutro/Outros */
+  --popover-foreground: oklch(0.19 0.012 250);
 
-  --sidebar: oklch(0.97 0.003 250);
-  --sidebar-foreground: oklch(0.18 0.01 250);
-  --sidebar-primary: oklch(0.38 0.14 255);
-  --sidebar-primary-foreground: oklch(0.98 0.002 85);
-  --sidebar-accent: oklch(0.94 0.005 250);
-  --sidebar-accent-foreground: oklch(0.25 0.01 250);
-  --sidebar-border: oklch(0.88 0.006 250);
-  --sidebar-ring: oklch(0.38 0.14 255);
+  /* Azul institucional clássico de sistema corporativo */
+  --primary: oklch(0.45 0.14 252);
+  --primary-foreground: oklch(0.99 0.002 245);
 
-  /* Tipografia oficial unificada para DM Sans */
-  --font-sans: "Geist", system-ui, -apple-system, sans-serif;
-  --font-serif: "Geist", serif;
-  --font-mono: JetBrains Mono, monospace;
+  --secondary: oklch(0.925 0.005 245);
+  --secondary-foreground: oklch(0.22 0.012 250);
 
-  /* Raio de arredondamento levemente refinado (moderno e profissional) */
-  --radius: 0.5rem;
+  --muted: oklch(0.935 0.004 245);
+  --muted-foreground: oklch(0.48 0.012 250);
 
-  --shadow-2xs: 0px 1px 2px 0px rgba(0, 0, 0, 0.03);
-  --shadow-xs: 0px 1px 3px 0px rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0px 2px 4px -1px rgba(0, 0, 0, 0.06), 0px 1px 2px -1px rgba(0, 0, 0, 0.04);
-  --shadow: 0px 4px 6px -1px rgba(0, 0, 0, 0.07), 0px 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0px 6px 10px -2px rgba(0, 0, 0, 0.08), 0px 3px 6px -3px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0px 10px 15px -3px rgba(0, 0, 0, 0.08), 0px 4px 6px -4px rgba(0, 0, 0, 0.05);
-  --shadow-xl: 0px 20px 25px -5px rgba(0, 0, 0, 0.08), 0px 8px 10px -6px rgba(0, 0, 0, 0.05);
-  --shadow-2xl: 0px 25px 50px -12px rgba(0, 0, 0, 0.2);
-  
-  --tracking-normal: -0.01em;
+  --accent: oklch(0.905 0.015 245);
+  --accent-foreground: oklch(0.20 0.012 250);
+
+  /* Destrutivo / Alerta */
+  --destructive: oklch(0.54 0.21 25);
+  --destructive-foreground: oklch(0.99 0.002 245);
+
+  --border: oklch(0.83 0.008 245);
+  --input: oklch(0.80 0.010 245);
+  --ring: oklch(0.45 0.14 252);
+
+  /* Gráficos institucionais */
+  --chart-1: oklch(0.54 0.21 25);
+  --chart-2: oklch(0.52 0.15 145);
+  --chart-3: oklch(0.45 0.14 252);
+  --chart-4: oklch(0.72 0.15 75);
+  --chart-5: oklch(0.56 0.08 240);
+
+  --sidebar: oklch(0.945 0.005 245);
+  --sidebar-foreground: oklch(0.19 0.012 250);
+  --sidebar-primary: oklch(0.45 0.14 252);
+  --sidebar-primary-foreground: oklch(0.99 0.002 245);
+  --sidebar-accent: oklch(0.91 0.006 245);
+  --sidebar-accent-foreground: oklch(0.22 0.012 250);
+  --sidebar-border: oklch(0.83 0.008 245);
+  --sidebar-ring: oklch(0.45 0.14 252);
+
+  /* Tipografia técnica de sistema */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "IBM Plex Sans", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Cantos meio quadrados (estilo SAP / retaguarda) */
+  --radius: 0.1875rem;
+
+  /* Sombras discretas e chapadas */
+  --shadow-2xs: none;
+  --shadow-xs: 0px 1px 1px 0px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0px 1px 2px 0px rgba(15, 23, 42, 0.05);
+  --shadow: 0px 1px 3px 0px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0px 2px 4px 0px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0px 4px 8px -1px rgba(15, 23, 42, 0.08);
+  --shadow-xl: 0px 8px 16px -2px rgba(15, 23, 42, 0.10);
+  --shadow-2xl: 0px 12px 24px -4px rgba(15, 23, 42, 0.14);
+
+  --tracking-normal: -0.005em;
   --spacing: 0.25rem;
 }
 
 .dark {
-  /* Modo Escuro - Fundo profundo e confortável para longas auditorias noturnas */
-  --background: oklch(0.14 0.005 250);
-  --foreground: oklch(0.95 0.002 250);
-  
-  --card: oklch(0.18 0.008 250);
-  --card-foreground: oklch(0.95 0.002 250);
-  
-  --popover: oklch(0.18 0.008 250);
-  --popover-foreground: oklch(0.95 0.002 250);
-  
-  --primary: oklch(0.65 0.16 250);
-  --primary-foreground: oklch(0.14 0.005 250);
-  
-  --secondary: oklch(0.24 0.01 250);
-  --secondary-foreground: oklch(0.95 0.002 250);
-  
-  --muted: oklch(0.24 0.01 250);
-  --muted-foreground: oklch(0.65 0.01 250);
-  
-  --accent: oklch(0.28 0.02 250);
-  --accent-foreground: oklch(0.95 0.002 250);
-  
-  --destructive: oklch(0.62 0.22 25);
-  --destructive-foreground: oklch(0.95 0.002 250);
-  
-  --border: oklch(0.27 0.01 250);
-  --input: oklch(0.27 0.01 250);
-  --ring: oklch(0.65 0.16 250);
-  
-  --chart-1: oklch(0.62 0.22 25);
-  --chart-2: oklch(0.60 0.16 145);
-  --chart-3: oklch(0.65 0.16 250);
-  --chart-4: oklch(0.80 0.16 75);
-  --chart-5: oklch(0.70 0.10 220);
+  --background: oklch(0.15 0.006 250);
+  --foreground: oklch(0.93 0.004 245);
 
-  --sidebar: oklch(0.16 0.006 250);
-  --sidebar-foreground: oklch(0.95 0.002 250);
-  --sidebar-primary: oklch(0.65 0.16 250);
-  --sidebar-primary-foreground: oklch(0.14 0.005 250);
-  --sidebar-accent: oklch(0.24 0.01 250);
-  --sidebar-accent-foreground: oklch(0.95 0.002 250);
-  --sidebar-border: oklch(0.27 0.01 250);
-  --sidebar-ring: oklch(0.65 0.16 250);
+  --card: oklch(0.19 0.008 250);
+  --card-foreground: oklch(0.93 0.004 245);
 
-  --font-sans: "Geist", system-ui, -apple-system, sans-serif;
-  --font-serif: "Geist", serif;
-  --font-mono: JetBrains Mono, monospace;
-  
-  --radius: 0.5rem;
-  --shadow-opacity: 0.4;
-  --shadow-color: #000000;
-  --shadow-2xs: 0px 1px 2px 0px rgba(0, 0, 0, 0.2);
-  --shadow-xs: 0px 2px 4px 0px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0px 3px 6px 0px rgba(0, 0, 0, 0.4);
-  --shadow: 0px 4px 8px 0px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0px 6px 12px 0px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0px 12px 20px 0px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0px 20px 30px 0px rgba(0, 0, 0, 0.6);
-  --shadow-2xl: 0px 25px 50px -12px rgba(0, 0, 0, 0.8);
+  --popover: oklch(0.19 0.008 250);
+  --popover-foreground: oklch(0.93 0.004 245);
+
+  --primary: oklch(0.62 0.15 250);
+  --primary-foreground: oklch(0.14 0.006 250);
+
+  --secondary: oklch(0.24 0.009 250);
+  --secondary-foreground: oklch(0.93 0.004 245);
+
+  --muted: oklch(0.23 0.008 250);
+  --muted-foreground: oklch(0.64 0.010 245);
+
+  --accent: oklch(0.27 0.015 250);
+  --accent-foreground: oklch(0.93 0.004 245);
+
+  --destructive: oklch(0.60 0.20 25);
+  --destructive-foreground: oklch(0.96 0.004 245);
+
+  --border: oklch(0.29 0.010 250);
+  --input: oklch(0.31 0.010 250);
+  --ring: oklch(0.62 0.15 250);
+
+  --chart-1: oklch(0.60 0.20 25);
+  --chart-2: oklch(0.58 0.15 145);
+  --chart-3: oklch(0.62 0.15 250);
+  --chart-4: oklch(0.76 0.15 75);
+  --chart-5: oklch(0.66 0.09 240);
+
+  --sidebar: oklch(0.17 0.007 250);
+  --sidebar-foreground: oklch(0.93 0.004 245);
+  --sidebar-primary: oklch(0.62 0.15 250);
+  --sidebar-primary-foreground: oklch(0.14 0.006 250);
+  --sidebar-accent: oklch(0.24 0.009 250);
+  --sidebar-accent-foreground: oklch(0.93 0.004 245);
+  --sidebar-border: oklch(0.29 0.010 250);
+  --sidebar-ring: oklch(0.62 0.15 250);
+
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "IBM Plex Sans", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --radius: 0.1875rem;
+
+  --shadow-2xs: none;
+  --shadow-xs: 0px 1px 1px 0px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0px 1px 2px 0px rgba(0, 0, 0, 0.30);
+  --shadow: 0px 2px 4px 0px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0px 3px 6px 0px rgba(0, 0, 0, 0.40);
+  --shadow-lg: 0px 6px 12px 0px rgba(0, 0, 0, 0.45);
+  --shadow-xl: 0px 10px 20px 0px rgba(0, 0, 0, 0.50);
+  --shadow-2xl: 0px 16px 32px 0px rgba(0, 0, 0, 0.60);
 }
 
 @theme inline {
@@ -178,7 +171,7 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-sidebar-accent-foreground, var(--sidebar-accent-foreground));
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
@@ -186,10 +179,10 @@
   --font-mono: var(--font-mono);
   --font-serif: var(--font-serif);
 
-  --radius-sm: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 1px);
   --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 4px);
-  --radius-xl: calc(var(--radius) + 8px);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
 
   --shadow-2xs: var(--shadow-2xs);
   --shadow-xs: var(--shadow-xs);
@@ -207,5 +200,12 @@
   }
   body {
     @apply bg-background text-foreground antialiased font-sans;
+    font-size: 0.875rem;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-muted-foreground, #64748b);
+    opacity: 1;
+    letter-spacing: normal;
   }
 }

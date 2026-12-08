@@ -2,7 +2,6 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.core.cache import cache
 
-
 class ConfiguracaoSeguranca(models.Model):
     """Singleton para parâmetros de força bruta."""
     max_tentativas = models.IntegerField(default=5, verbose_name="Máximo de Tentativas")
@@ -105,7 +104,9 @@ class QuestaoControle(models.Model):
 
     tamanho_char = models.IntegerField(blank=True, null=True, verbose_name="Tamanho (Chars)")
     tamanho_rotulo = models.CharField(max_length=1, choices=TAMANHO_CHOICES, blank=True, null=True, verbose_name="Rótulo")
+
     resultado_json = models.JSONField(blank=True, null=True, verbose_name="Resultado (JSON)")
+
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -188,6 +189,7 @@ class AnaliseEmenda(models.Model):
     data_acesso = models.DateTimeField(verbose_name="Data de Acesso")
     ementa = models.TextField(verbose_name="Ementa")
     emenda = models.TextField(verbose_name="Texto da Emenda (TXT)")
+    payload_json = models.JSONField(blank=True, null=True, verbose_name="Payload de Entrada (JSON)")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='aguardando', verbose_name="Status da Análise")
     resultado_json = models.JSONField(blank=True, null=True, verbose_name="Resultado (JSON)")
     
@@ -245,6 +247,3 @@ class LogExecucao(models.Model):
         verbose_name = "Log de Execução"
         verbose_name_plural = "Logs de Execução"
         ordering = ['-criado_em']
-
-
-

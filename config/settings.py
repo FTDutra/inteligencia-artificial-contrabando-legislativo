@@ -52,7 +52,12 @@ DEBUG = _env_bool('DEBUG', True)
 
 ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', ['127.0.0.1', 'localhost'])
 
-CSRF_TRUSTED_ORIGINS = _env_list('CSRF_TRUSTED_ORIGINS', [])
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:4040",
+    "http://127.0.0.1:4040",
+    "http://localhost:2020",
+    "http://127.0.0.1:2020",
+]
 
 
 # ==========================================
@@ -99,7 +104,10 @@ WSGI_APPLICATION = 'config.wsgi.application'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates'],
+        "DIRS": [
+            BASE_DIR / "templates",
+            BASE_DIR / "core" / "admin" / "templates",
+        ],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
