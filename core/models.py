@@ -1,6 +1,7 @@
-from django.db import models
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.db import models
+
 
 class ConfiguracaoSeguranca(models.Model):
     """Singleton para parâmetros de força bruta."""
@@ -60,6 +61,19 @@ class ApresentacaoPlataforma(models.Model):
         super().save(*args, **kwargs)
 
 
+import json
+
+from django.db import models
+
+ESCALA_PADRAO_5 = {
+    "1": "Discordo totalmente",
+    "2": "Discordo parcialmente",
+    "3": "Neutro",
+    "4": "Concordo parcialmente",
+    "5": "Concordo totalmente",
+}
+
+
 class PerguntaPlataforma(models.Model):
     """Perguntas dinâmicas ordenadas por etapas numéricas customizáveis."""
     TIPO_CHOICES = [
@@ -70,9 +84,37 @@ class PerguntaPlataforma(models.Model):
 
     enunciado = models.TextField(verbose_name="Enunciado")
     descricao = models.TextField(blank=True, null=True, verbose_name="Descrição (Markdown)")
-    etapa_numero = models.PositiveIntegerField(default=1, verbose_name="Número da Etapa", help_text="Ex: 1 para Prelúdio/Início, 2 para Intróito, etc.")
-    etapa_nome = models.CharField(max_length=100, blank=True, null=True, verbose_name="Nome da Etapa", help_text="Ex: Prelúdio, Intróito, Epílogo")
-    tipo_resposta = models.CharField(max_length=20, choices=TIPO_CHOICES, verbose_name="Tipo de Resposta")
+    etapa_numero = models.PositiveIntegerField(
+        default=1,
+        verbose_name="Número da Etapa",
+        help_text="Ex: 1 para Prelúdio/Início, 2 para Intróito, etc.",
+    )
+    etapa_nome = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        verbose_name="Nome da Etapa",
+        help_text="Ex: Prelúdio, Intróito, Epílogo",
+    )
+    tipo_resposta = models.CharField(
+        max_length=20,
+        choices=TIPO_CHOICES,
+        verbose_name="Tipo de Resposta",
+    )
+    # Permite diferenciar explicitamente se a pergunta usa escala Likert/ancorada
+    usa_escala_likert = models.BooleanField(
+        default=True,
+        null=True,
+        blank=True,
+        verbose_name="Usa escala Likert / ancorada",
+    )
+    # Aceita JSON ('{"1": "Nunca", ...}') ou linhas ('1 = Nunca\n2 = Raramente...')
+    escala_definicao = models.TextField(
+        null=True,
+        blank=True,
+        verbose_name="Definição da escala (1 a 5)",
+        help_text='Ex.: {"1": "Nunca", "2": "Raramente", "3": "Às vezes", "4": "Frequentemente", "5": "Sempre"} ou uma linha por item: 1 = Nunca',
+    )
     agrupamento = models.CharField(max_length=100, blank=True, null=True, verbose_name="Agrupamento")
     ordem = models.PositiveIntegerField(default=0, verbose_name="Ordem dentro da Etapa")
     ativo = models.BooleanField(default=True, verbose_name="Ativo")
@@ -83,8 +125,43 @@ class PerguntaPlataforma(models.Model):
         ordering = ['etapa_numero', 'ordem', 'id']
 
     def __str__(self):
-        nome_etapa = f" (Etapa {self.etapa_numero}: {self.etapa_nome})" if self.etapa_nome else f" (Etapa {self.etapa_numero})"
+        nome_etapa = (
+            f" (Etapa {self.etapa_numero}: {self.etapa_nome})"
+            if self.etapa_nome
+            else f" (Etapa {self.etapa_numero})"
+        )
         return f"{nome_etapa} - {self.enunciado[:40]}"
+
+    def obter_mapa_escala(self) -> dict[str, str]:
+        """Retorna dicionário {'1': rótulo_1, ..., '5': rótulo_5} com fallback."""
+        mapa = dict(ESCALA_PADRAO_5)
+        raw = (self.escala_definicao or "").strip()
+        if not raw:
+            return mapa
+
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                for k, v in parsed.items():
+                    chave = str(k).strip()
+                    if chave in mapa and v is not None:
+                        mapa[chave] = str(v).strip()
+                return mapa
+        except json.JSONDecodeError:
+            pass
+
+        for linha in raw.splitlines():
+            linha = linha.strip()
+            if not linha:
+                continue
+            sep = "=" if "=" in linha else (":" if ":" in linha else None)
+            if sep:
+                esq, dir_ = linha.split(sep, 1)
+                chave = esq.strip()
+                if chave in mapa:
+                    mapa[chave] = dir_.strip()
+
+        return mapa
 
 
 class QuestaoControle(models.Model):

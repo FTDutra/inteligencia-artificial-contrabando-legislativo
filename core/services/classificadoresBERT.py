@@ -1,17 +1,22 @@
 import os
-from pathlib import Path
+import threading
 from typing import Any
 
 import numpy as np
 import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from huggingface_hub import hf_hub_download
+from transformers import AutoConfig, AutoModelForSequenceClassification, AutoTokenizer
 
 from core.models import ConfiguracaoAplicacao
 
 MAX_LEN = 512
-MODEL_EIXOS_BASE = "neuralmind/bert-base-portuguese-cased"
-PASTA_CKPT_EIXOS = Path(os.environ.get("BERT_EIXOS_CKPT", "modelo_sentimento"))
-REPO_JABUTI_PADRAO = "freddutra/legal-bertimbau-detector-jabutis"
+MODELO_BASE_PORTUGUES = "neuralmind/bert-base-portuguese-cased"
+REPO_EIXOS_PADRAO = os.environ.get(
+    "BERT_EIXOS_REPO", "freddutra/bertimbau-efeito-norma"
+)
+REPO_JABUTI_PADRAO = os.environ.get(
+    "BERT_JABUTI_REPO", "freddutra/legal-bertimbau-detector-jabutis"
+)
 
 COLUNAS_EIXOS = [
     "aumento_custos_publicos",
@@ -25,38 +30,113 @@ COLUNAS_EIXOS = [
     "normas_trabalhistas_previdenciarias_coletivas",
 ]
 
-_BERT_JABUTI_CACHE = {
+_CACHE_LOCK = threading.Lock()
+
+_BERT_JABUTI_CACHE: dict[str, Any] = {
     "tokenizer": None,
     "model": None,
     "repo_id": None,
+    "device": None,
 }
 
-_BERT_EIXOS_CACHE = {
+_BERT_EIXOS_CACHE: dict[str, Any] = {
     "classifier": None,
-    "ckpt_path": None,
+    "repo_id": None,
 }
+
+
+def _obter_hf_token() -> str | None:
+    config = ConfiguracaoAplicacao.objects.filter(ativo=True).first()
+    if config and getattr(config, "huggingface_api_key", None):
+        return config.huggingface_api_key
+    return os.environ.get("HUGGINGFACE_TOKEN")
+
+
+def _obter_device() -> torch.device:
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def _carregar_tokenizer_hf(repo_id: str, hf_token: str | None):
+    kwargs: dict[str, Any] = {"token": hf_token} if hf_token else {}
+    try:
+        return AutoTokenizer.from_pretrained(repo_id, **kwargs)
+    except Exception:
+        try:
+            return AutoTokenizer.from_pretrained(repo_id, use_fast=False, **kwargs)
+        except Exception:
+            return AutoTokenizer.from_pretrained(MODELO_BASE_PORTUGUES, **kwargs)
+
+
+def _carregar_modelo_classificacao_hf(
+    repo_id: str,
+    hf_token: str | None,
+    device: torch.device,
+    num_labels: int | None = None,
+    problem_type: str | None = None,
+    pt_filename: str | None = None,
+):
+    kwargs: dict[str, Any] = {"token": hf_token} if hf_token else {}
+    extra_cfg: dict[str, Any] = {}
+    if num_labels is not None:
+        extra_cfg["num_labels"] = num_labels
+    if problem_type is not None:
+        extra_cfg["problem_type"] = problem_type
+
+    try:
+        model = AutoModelForSequenceClassification.from_pretrained(
+            repo_id,
+            **extra_cfg,
+            **kwargs,
+        )
+        model.to(device)
+        model.eval()
+        return model
+    except Exception:
+        if not pt_filename:
+            raise
+
+        pt_local_path = hf_hub_download(
+            repo_id=repo_id,
+            filename=pt_filename,
+            token=hf_token,
+        )
+        config = AutoConfig.from_pretrained(
+            MODELO_BASE_PORTUGUES,
+            num_labels=num_labels if num_labels is not None else 2,
+            **({"problem_type": problem_type} if problem_type else {}),
+        )
+        model = AutoModelForSequenceClassification.from_config(config)
+        raw = torch.load(pt_local_path, map_location=device)
+        state_dict = (
+            raw["state_dict"] if isinstance(raw, dict) and "state_dict" in raw else raw
+        )
+        state_dict = {k.removeprefix("model."): v for k, v in state_dict.items()}
+        model.load_state_dict(state_dict, strict=False)
+        model.to(device)
+        model.eval()
+        return model
 
 
 class ClassificadorEixosBERT:
-    def __init__(self, pasta_ckpt: Path = PASTA_CKPT_EIXOS, limiar: float | np.ndarray = 0.50):
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        tok_dir = Path(pasta_ckpt) / "tokenizer"
-        ckpt_path = Path(pasta_ckpt) / "modelo.pt"
+    def __init__(
+        self,
+        repo_id: str = REPO_EIXOS_PADRAO,
+        limiar: float | np.ndarray = 0.50,
+        pt_filename: str | None = os.environ.get("BERT_EIXOS_PT_FILE"),
+    ):
+        self.repo_id = repo_id
+        self.device = _obter_device()
+        hf_token = _obter_hf_token()
 
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            str(tok_dir) if tok_dir.exists() else MODEL_EIXOS_BASE
-        )
-        self.model = AutoModelForSequenceClassification.from_pretrained(
-            MODEL_EIXOS_BASE,
+        self.tokenizer = _carregar_tokenizer_hf(repo_id, hf_token)
+        self.model = _carregar_modelo_classificacao_hf(
+            repo_id=repo_id,
+            hf_token=hf_token,
+            device=self.device,
             num_labels=len(COLUNAS_EIXOS),
             problem_type="multi_label_classification",
-        ).to(self.device)
-
-        if ckpt_path.exists():
-            state_dict = torch.load(ckpt_path, map_location=self.device)
-            self.model.load_state_dict(state_dict)
-
-        self.model.eval()
+            pt_filename=pt_filename,
+        )
 
         if np.ndim(limiar) == 0:
             self.limiares = np.full(len(COLUNAS_EIXOS), float(limiar), dtype=np.float32)
@@ -73,9 +153,13 @@ class ClassificadorEixosBERT:
             return_tensors="pt",
         ).to(self.device)
 
-        with torch.amp.autocast("cuda", enabled=(self.device.type == "cuda")):
+        if self.device.type == "cuda":
+            with torch.amp.autocast("cuda", enabled=True):
+                logits = self.model(**enc).logits
+        else:
             logits = self.model(**enc).logits
-            probs = torch.sigmoid(logits).squeeze(0).cpu().numpy()
+
+        probs = torch.sigmoid(logits).squeeze(0).cpu().numpy()
 
         resultado: dict[str, dict[str, float | int]] = {}
         for j, eixo in enumerate(COLUNAS_EIXOS):
@@ -94,19 +178,35 @@ class ClassificadorEixosBERT:
 
 
 def carregar_classificador_eixos(
-    pasta_ckpt: Path = PASTA_CKPT_EIXOS, limiar: float = 0.50
+    repo_id: str = REPO_EIXOS_PADRAO,
+    limiar: float = 0.50,
 ) -> ClassificadorEixosBERT:
-    ckpt_str = str(Path(pasta_ckpt).resolve())
-    if _BERT_EIXOS_CACHE["classifier"] is None or _BERT_EIXOS_CACHE["ckpt_path"] != ckpt_str:
-        _BERT_EIXOS_CACHE["classifier"] = ClassificadorEixosBERT(
-            pasta_ckpt=Path(pasta_ckpt), limiar=limiar
-        )
-        _BERT_EIXOS_CACHE["ckpt_path"] = ckpt_str
+    if (
+        _BERT_EIXOS_CACHE["classifier"] is None
+        or _BERT_EIXOS_CACHE["repo_id"] != repo_id
+    ):
+        with _CACHE_LOCK:
+            if (
+                _BERT_EIXOS_CACHE["classifier"] is None
+                or _BERT_EIXOS_CACHE["repo_id"] != repo_id
+            ):
+                _BERT_EIXOS_CACHE["classifier"] = ClassificadorEixosBERT(
+                    repo_id=repo_id,
+                    limiar=limiar,
+                )
+                _BERT_EIXOS_CACHE["repo_id"] = repo_id
+
     return _BERT_EIXOS_CACHE["classifier"]
 
 
-def anotar_fracoes_com_eixos(fracoes: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    clf_eixos = carregar_classificador_eixos()
+def anotar_fracoes_com_eixos(
+    fracoes: list[dict[str, Any]],
+    repo_id: str = REPO_EIXOS_PADRAO,
+) -> list[dict[str, Any]]:
+    if not fracoes:
+        return []
+
+    clf_eixos = carregar_classificador_eixos(repo_id=repo_id)
     blocos_anotados: list[dict[str, Any]] = []
 
     for fracao in fracoes:
@@ -124,27 +224,39 @@ def anotar_fracoes_com_eixos(fracoes: list[dict[str, Any]]) -> list[dict[str, An
 
 
 def _carregar_bert_jabuti(repo_id: str = REPO_JABUTI_PADRAO):
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = _obter_device()
 
-    if _BERT_JABUTI_CACHE["model"] is None or _BERT_JABUTI_CACHE["repo_id"] != repo_id:
-        config = ConfiguracaoAplicacao.objects.filter(ativo=True).first()
-        hf_token = (
-            config.huggingface_api_key
-            if config and config.huggingface_api_key
-            else os.environ.get("HUGGINGFACE_TOKEN")
-        )
-        kwargs = {"token": hf_token} if hf_token else {}
+    if (
+        _BERT_JABUTI_CACHE["model"] is None
+        or _BERT_JABUTI_CACHE["repo_id"] != repo_id
+        or _BERT_JABUTI_CACHE["device"] != device
+    ):
+        with _CACHE_LOCK:
+            if (
+                _BERT_JABUTI_CACHE["model"] is None
+                or _BERT_JABUTI_CACHE["repo_id"] != repo_id
+                or _BERT_JABUTI_CACHE["device"] != device
+            ):
+                hf_token = _obter_hf_token()
+                tokenizer = _carregar_tokenizer_hf(repo_id, hf_token)
+                model = _carregar_modelo_classificacao_hf(
+                    repo_id=repo_id,
+                    hf_token=hf_token,
+                    device=device,
+                    num_labels=2,
+                    pt_filename=os.environ.get("BERT_JABUTI_PT_FILE"),
+                )
 
-        tokenizer = AutoTokenizer.from_pretrained(repo_id, **kwargs)
-        model = AutoModelForSequenceClassification.from_pretrained(repo_id, **kwargs)
-        model.to(device)
-        model.eval()
+                _BERT_JABUTI_CACHE["tokenizer"] = tokenizer
+                _BERT_JABUTI_CACHE["model"] = model
+                _BERT_JABUTI_CACHE["repo_id"] = repo_id
+                _BERT_JABUTI_CACHE["device"] = device
 
-        _BERT_JABUTI_CACHE["tokenizer"] = tokenizer
-        _BERT_JABUTI_CACHE["model"] = model
-        _BERT_JABUTI_CACHE["repo_id"] = repo_id
-
-    return _BERT_JABUTI_CACHE["tokenizer"], _BERT_JABUTI_CACHE["model"], device
+    return (
+        _BERT_JABUTI_CACHE["tokenizer"],
+        _BERT_JABUTI_CACHE["model"],
+        _BERT_JABUTI_CACHE["device"],
+    )
 
 
 def diagnosticar_bert_jabuti(
@@ -153,7 +265,9 @@ def diagnosticar_bert_jabuti(
     texto_plano_completo: str,
     repo_id: str = REPO_JABUTI_PADRAO,
 ) -> dict[str, Any]:
-    tokenizer_jabuti, model_jabuti, device_jabuti = _carregar_bert_jabuti(repo_id=repo_id)
+    tokenizer_jabuti, model_jabuti, device_jabuti = _carregar_bert_jabuti(
+        repo_id=repo_id
+    )
 
     texto_para_jabuti = justificacao_texto or corpo_texto or texto_plano_completo
     palavras = texto_para_jabuti.split()
@@ -164,7 +278,7 @@ def diagnosticar_bert_jabuti(
         texto_para_jabuti,
         truncation=True,
         max_length=MAX_LEN,
-        padding="max_length",
+        padding=True,
         return_tensors="pt",
     )
     inputs = {k: v.to(device_jabuti) for k, v in inputs.items()}

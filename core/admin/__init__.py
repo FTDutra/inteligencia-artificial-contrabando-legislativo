@@ -3,6 +3,7 @@ from .apresentacaoPlataforma import ApresentacaoPlataformaAdmin
 from .configuracaoAplicacao import ConfiguracaoAplicacaoAdmin
 from .logExecucaoAdmin import LogExecucaoAdmin
 from .mapeamentoCSVForm import MapeamentoCSVForm
+from .menuAdmin import MenuCabecalhoAdmin
 from .perguntaPlataformaAdmin import PerguntaPlataformaAdmin
 from .questaoControleAdmin import QuestaoControleAdmin
 from .respostaAuditorAdmin import RespostaAuditorAdmin
@@ -18,4 +19,5 @@ __all__ = [
     "QuestaoControleAdmin",
     "RespostaAuditorAdmin",
     "RespostaAuditorInline",
+    "MenuCabecalhoAdmin"
 ]
