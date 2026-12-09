@@ -1,3 +1,98 @@
+# import random
+
+# from django.shortcuts import get_object_or_404, redirect, render
+
+# from ..models import (
+#     ApresentacaoPlataforma,
+#     ConfiguracaoAplicacao,
+#     QuestaoControle,
+#     RespostaAuditor,
+# )
+# from ..services.extracaoLegal import garantir_sessao_auditoria
+
+
+# def analise_manual_view(request):
+#     """Gerencia aceite de termo, chave de sessão e questões de controle antes da submissão."""
+#     if request.GET.get("reset") == "1":
+#         request.session.flush()
+#         return redirect("core:analise_manual")
+
+#     termo_aceito = request.session.get("termo_aceito", False)
+
+#     if request.method == "POST" and "aceitar_termo" in request.POST:
+#         request.session["termo_aceito"] = True
+#         garantir_sessao_auditoria(request)
+#         return redirect("core:analise_manual")
+
+#     if not termo_aceito:
+#         apresentacao = ApresentacaoPlataforma.objects.first()
+#         return render(request, "core/termo_aceite.html", {"apresentacao": apresentacao})
+
+#     usuario = request.user if request.user.is_authenticated else None
+#     chave_unica_sessao = request.session.get("chave_unica")
+
+#     if not chave_unica_sessao:
+#         request.session.flush()
+#         return redirect("core:analise_manual")
+
+#     config = ConfiguracaoAplicacao.objects.filter(ativo=True).first()
+#     limite_questoes = config.numero_questoes if config else 10
+#     modo_selecao = config.modo_selecao if config else "ALEATORIO"
+#     ordem_apresentacao = config.ordem_apresentacao if config else "ALEATORIO"
+
+#     if "questoes_sessao_ids" not in request.session:
+#         qs = QuestaoControle.objects.all()
+#         if ordem_apresentacao == "TAMANHO_ASC":
+#             qs = qs.order_by("tamanho_char", "id")
+#         elif ordem_apresentacao == "TAMANHO_DESC":
+#             qs = qs.order_by("-tamanho_char", "id")
+#         else:
+#             qs = qs.order_by("?")
+
+#         all_ids = list(qs.values_list("id", flat=True))
+#         if modo_selecao == "ALEATORIO":
+#             random.shuffle(all_ids)
+
+#         request.session["questoes_sessao_ids"] = all_ids[:limite_questoes]
+#         request.session["respondidas_ids"] = []
+
+#     session_ids = request.session["questoes_sessao_ids"]
+#     respondidas_ids = request.session.get("respondidas_ids", [])
+#     questoes_pendentes_ids = [qid for qid in session_ids if qid not in respondidas_ids]
+
+#     if questoes_pendentes_ids:
+#         questao_atual_id = questoes_pendentes_ids[0]
+#         questao_atual = get_object_or_404(QuestaoControle, id=questao_atual_id)
+
+#         if request.method == "POST" and "enviar_resposta_controle" in request.POST:
+#             resposta_marcada = request.POST.get("resposta_marcada")
+#             tempo_gasto = float(request.POST.get("tempo_resposta", 0))
+
+#             RespostaAuditor.objects.create(
+#                 chave_unica=chave_unica_sessao,
+#                 usuario=usuario,
+#                 questao=questao_atual,
+#                 resposta_marcada=resposta_marcada,
+#                 tempo_resposta_segundos=tempo_gasto,
+#             )
+
+#             respondidas_ids.append(questao_atual.id)
+#             request.session["respondidas_ids"] = respondidas_ids
+#             return redirect("core:analise_manual")
+
+#         return render(
+#             request,
+#             "core/etapa_questoes_controle.html",
+#             {
+#                 "questao": questao_atual,
+#                 "total": len(session_ids),
+#                 "restantes": len(questoes_pendentes_ids),
+#                 "chave_unica": chave_unica_sessao,
+#             },
+#         )
+
+#     return redirect("core:submissao_emenda")
+
 import json
 import random
 
