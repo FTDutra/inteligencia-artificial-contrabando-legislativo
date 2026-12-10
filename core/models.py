@@ -1,3 +1,5 @@
+import json
+
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db import models
@@ -61,9 +63,6 @@ class ApresentacaoPlataforma(models.Model):
         super().save(*args, **kwargs)
 
 
-import json
-
-from django.db import models
 
 ESCALA_PADRAO_5 = {
     "1": "Discordo totalmente",
@@ -79,6 +78,7 @@ class PerguntaPlataforma(models.Model):
     TIPO_CHOICES = [
         ('LIKERT_5', 'Escala Likert (1-5)'),
         ('SIM_NAO', 'Sim / Não'),
+        ('CHECKBOX', 'Múltipla Escolha (Checkboxes)'),
         ('TEXTO', 'Texto Livre'),
     ]
 
@@ -101,19 +101,24 @@ class PerguntaPlataforma(models.Model):
         choices=TIPO_CHOICES,
         verbose_name="Tipo de Resposta",
     )
-    # Permite diferenciar explicitamente se a pergunta usa escala Likert/ancorada
     usa_escala_likert = models.BooleanField(
         default=True,
         null=True,
         blank=True,
         verbose_name="Usa escala Likert / ancorada",
     )
-    # Aceita JSON ('{"1": "Nunca", ...}') ou linhas ('1 = Nunca\n2 = Raramente...')
     escala_definicao = models.TextField(
         null=True,
         blank=True,
         verbose_name="Definição da escala (1 a 5)",
         help_text='Ex.: {"1": "Nunca", "2": "Raramente", "3": "Às vezes", "4": "Frequentemente", "5": "Sempre"} ou uma linha por item: 1 = Nunca',
+    )
+    # Opções para perguntas tipo CHECKBOX (uma por linha ou lista JSON)
+    opcoes_selecao = models.TextField(
+        null=True,
+        blank=True,
+        verbose_name="Opções de seleção (Checkboxes)",
+        help_text="Informe uma opção por linha ou uma lista JSON (ex.: [\"Opção 1\", \"Opção 2\"]).",
     )
     agrupamento = models.CharField(max_length=100, blank=True, null=True, verbose_name="Agrupamento")
     ordem = models.PositiveIntegerField(default=0, verbose_name="Ordem dentro da Etapa")
@@ -162,6 +167,21 @@ class PerguntaPlataforma(models.Model):
                     mapa[chave] = dir_.strip()
 
         return mapa
+
+    def obter_opcoes_checkbox(self) -> list[str]:
+        """Retorna lista limpa de opções para checkboxes."""
+        raw = (self.opcoes_selecao or "").strip()
+        if not raw:
+            return []
+
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return [str(item).strip() for item in parsed if str(item).strip()]
+        except json.JSONDecodeError:
+            pass
+
+        return [linha.strip() for linha in raw.splitlines() if linha.strip()]
 
 
 class QuestaoControle(models.Model):

@@ -95,7 +95,14 @@ class PerguntaPlataformaAdmin(admin.ModelAdmin):
         "agrupamento",
         "ativo",
     ]
-    search_fields = ["enunciado", "descricao", "escala_definicao", "agrupamento", "etapa_nome"]
+    search_fields = [
+        "enunciado",
+        "descricao",
+        "escala_definicao",
+        "opcoes_selecao",
+        "agrupamento",
+        "etapa_nome",
+    ]
     list_editable = ["ativo", "ordem", "usa_escala_likert"]
 
     formfield_overrides = {
@@ -120,12 +127,18 @@ class PerguntaPlataformaAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Classificação e Escala",
+            "Classificação, Escala e Opções",
             {
-                "fields": ("agrupamento", "tipo_resposta", "usa_escala_likert", "escala_definicao"),
+                "fields": (
+                    "agrupamento",
+                    "tipo_resposta",
+                    "usa_escala_likert",
+                    "escala_definicao",
+                    "opcoes_selecao",
+                ),
                 "description": (
                     "Para escalas de 1 a 5, informe os rótulos uma opção por linha "
-                    "(ex.: 1 = Nunca) ou em JSON."
+                    "(ex.: 1 = Nunca) ou em JSON. Para checkboxes, informe uma opção por linha."
                 ),
             },
         ),
@@ -146,6 +159,16 @@ class PerguntaPlataformaAdmin(admin.ModelAdmin):
                 }
             )
             return db_field.formfield(**kwargs)
+
+        if db_field.name == "opcoes_selecao":
+            kwargs["widget"] = Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "Interface\nExplicação",
+                }
+            )
+            return db_field.formfield(**kwargs)
+
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     @admin.display(description="Etapa", ordering="etapa_numero")
@@ -166,6 +189,7 @@ class PerguntaPlataformaAdmin(admin.ModelAdmin):
         labels = {
             "LIKERT_5": "Likert (1-5)",
             "SIM_NAO": "Sim / Não",
+            "CHECKBOX": "Checkboxes",
             "TEXTO": "Texto Livre",
         }
         return format_html(

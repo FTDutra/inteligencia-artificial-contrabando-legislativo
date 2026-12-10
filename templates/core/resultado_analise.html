@@ -191,6 +191,7 @@
         <form id="form-avaliacao-final" method="POST" action="" class="space-y-3">
             {% csrf_token %}
             <input type="hidden" id="input-concordancia-trechos" name="concordancia_trechos" value="{}">
+            <input type="hidden" id="input-tempo-permanencia" name="tempo_permanencia_segundos" value="0">
 
             {% regroup perguntas_finais by agrupamento as grupos_perguntas %}
             {% for grupo in grupos_perguntas %}
@@ -212,6 +213,17 @@
                                 <option value="SIM">Sim</option>
                                 <option value="NAO">Não</option>
                             </select>
+                            {% elif p.tipo_resposta == 'CHECKBOX' %}
+                            <div class="flex flex-wrap items-center gap-3 max-w-3xl px-3 py-2 rounded-md bg-background border border-border text-xs">
+                                {% for op in p.opcoes_checkbox %}
+                                <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded hover:bg-muted/60 cursor-pointer transition-colors">
+                                    <input type="checkbox" name="pergunta_{{ p.id }}" value="{{ op }}" class="accent-primary rounded border-input">
+                                    <span class="text-foreground">{{ op }}</span>
+                                </label>
+                                {% empty %}
+                                <span class="text-[11px] text-muted-foreground">Nenhuma opção configurada para esta pergunta.</span>
+                                {% endfor %}
+                            </div>
                             {% elif p.opcoes_escala %}
                             <div class="flex flex-wrap md:flex-nowrap items-center justify-between gap-2 w-full max-w-3xl px-3 py-2 rounded-md bg-background border border-border text-xs overflow-x-auto">
                                 {% for op in p.opcoes_escala %}
@@ -247,62 +259,114 @@
 
 {% block extra_js %}
 <script>
-  document.getElementById("filtro-ativos")?.addEventListener("change", function (e) {
-    const apenasAtivos = e.target.checked;
-    document.querySelectorAll("table tbody tr[data-tem-sim]").forEach((tr) => {
-      const temSim = tr.dataset.temSim === "1";
-      tr.classList.toggle("hidden", apenasAtivos && !temSim);
-    });
-  });
+  (() => {
+    const ESTILO_NEUTRO = ["bg-background", "text-muted-foreground", "border-border"];
+    const ESTILOS_VOTO = {
+      positivo: ["bg-emerald-100", "text-emerald-800", "border-emerald-500"],
+      falso: ["bg-red-100", "text-red-800", "border-red-500"],
+    };
 
-  const votosTrechos = {};
-  const inputVotos = document.getElementById("input-concordancia-trechos");
-  const resumoVotos = document.getElementById("resumo-votos-trechos");
+    // 1. Filtro de linhas sem classificação "Sim"
+    function initFiltroAtivos() {
+      const filtro = document.getElementById("filtro-ativos");
+      if (!filtro) return;
 
-  function atualizarEstadoVotos() {
-    if (inputVotos) {
-      inputVotos.value = JSON.stringify(votosTrechos);
+      filtro.addEventListener("change", (e) => {
+        const apenasAtivos = e.target.checked;
+        document.querySelectorAll("table tbody tr[data-tem-sim]").forEach((tr) => {
+          const temSim = tr.dataset.temSim === "1";
+          tr.classList.toggle("hidden", apenasAtivos && !temSim);
+        });
+      });
     }
-    const chaves = Object.keys(votosTrechos);
-    const pos = chaves.filter((k) => votosTrechos[k].voto === "positivo").length;
-    const fal = chaves.filter((k) => votosTrechos[k].voto === "falso").length;
-    if (resumoVotos) {
-      resumoVotos.textContent = `Trechos avaliados: ${chaves.length} (${pos} positivo / ${fal} falso)`;
-    }
-  }
 
-  document.querySelectorAll(".btn-avaliacao-trecho").forEach((btn) => {
-    btn.addEventListener("click", function () {
-      const anchor = this.dataset.anchor;
-      const caminho = this.dataset.caminho;
-      const voto = this.dataset.voto;
+    // 2. Concordância por trecho normativo
+    function initAvaliacaoTrechos() {
+      const votosTrechos = {};
+      const inputVotos = document.getElementById("input-concordancia-trechos");
+      const resumoVotos = document.getElementById("resumo-votos-trechos");
 
-      const atual = votosTrechos[anchor]?.voto;
-      if (atual === voto) {
-        delete votosTrechos[anchor];
-      } else {
-        votosTrechos[anchor] = { caminho: caminho, voto: voto };
+      function atualizarResumo() {
+        if (inputVotos) {
+          inputVotos.value = JSON.stringify(votosTrechos);
+        }
+        if (!resumoVotos) return;
+
+        const chaves = Object.keys(votosTrechos);
+        const pos = chaves.filter((k) => votosTrechos[k].voto === "positivo").length;
+        const fal = chaves.filter((k) => votosTrechos[k].voto === "falso").length;
+        resumoVotos.textContent = `Trechos avaliados: ${chaves.length} (${pos} positivo / ${fal} falso)`;
       }
 
-      const grupoBotoes = document.querySelectorAll(`.btn-avaliacao-trecho[data-anchor="${anchor}"]`);
-      grupoBotoes.forEach((b) => {
-        b.classList.remove("bg-emerald-100", "text-emerald-800", "border-emerald-500", "bg-red-100", "text-red-800", "border-red-500");
-        b.classList.add("bg-background", "text-muted-foreground", "border-border");
+      function renderizarBotoes(anchor, votoAtivo) {
+        const grupo = document.querySelectorAll(`.btn-avaliacao-trecho[data-anchor="${anchor}"]`);
+        grupo.forEach((btn) => {
+          btn.classList.remove(
+            ...ESTILOS_VOTO.positivo,
+            ...ESTILOS_VOTO.falso,
+            ...ESTILO_NEUTRO
+          );
+
+          const isSelecionado = votoAtivo && btn.dataset.voto === votoAtivo;
+          btn.classList.add(...(isSelecionado ? ESTILOS_VOTO[votoAtivo] : ESTILO_NEUTRO));
+        });
+      }
+
+      document.querySelectorAll(".btn-avaliacao-trecho").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const { anchor, caminho, voto } = btn.dataset;
+          if (!anchor) return;
+
+          if (votosTrechos[anchor]?.voto === voto) {
+            delete votosTrechos[anchor];
+          } else {
+            votosTrechos[anchor] = { caminho: caminho || "", voto };
+          }
+
+          renderizarBotoes(anchor, votosTrechos[anchor]?.voto);
+          atualizarResumo();
+        });
+      });
+    }
+
+    // 3. Tempo ativo de permanência na página (pausa quando a aba fica oculta)
+    function initRastreamentoTempo() {
+      let tempoAtivoMs = 0;
+      let inicioAtivoMs = document.hidden ? null : Date.now();
+      const inputTempo = document.getElementById("input-tempo-permanencia");
+      const form = document.getElementById("form-avaliacao-final");
+
+      function pausarContagem() {
+        if (inicioAtivoMs !== null) {
+          tempoAtivoMs += Date.now() - inicioAtivoMs;
+          inicioAtivoMs = null;
+        }
+      }
+
+      function obterSegundosAtivos() {
+        const totalMs = tempoAtivoMs + (!document.hidden && inicioAtivoMs !== null ? Date.now() - inicioAtivoMs : 0);
+        return Number((totalMs / 1000).toFixed(2));
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          pausarContagem();
+        } else {
+          inicioAtivoMs = Date.now();
+        }
       });
 
-      const escolhido = votosTrechos[anchor]?.voto;
-      if (escolhido === "positivo") {
-        const btnPos = document.querySelector(`.btn-avaliacao-trecho[data-anchor="${anchor}"][data-voto="positivo"]`);
-        btnPos?.classList.remove("bg-background", "text-muted-foreground", "border-border");
-        btnPos?.classList.add("bg-emerald-100", "text-emerald-800", "border-emerald-500");
-      } else if (escolhido === "falso") {
-        const btnFal = document.querySelector(`.btn-avaliacao-trecho[data-anchor="${anchor}"][data-voto="falso"]`);
-        btnFal?.classList.remove("bg-background", "text-muted-foreground", "border-border");
-        btnFal?.classList.add("bg-red-100", "text-red-800", "border-red-500");
-      }
+      form?.addEventListener("submit", () => {
+        pausarContagem();
+        if (inputTempo) {
+          inputTempo.value = String(obterSegundosAtivos());
+        }
+      });
+    }
 
-      atualizarEstadoVotos();
-    });
-  });
+    initFiltroAtivos();
+    initAvaliacaoTrechos();
+    initRastreamentoTempo();
+  })();
 </script>
 {% endblock %}
